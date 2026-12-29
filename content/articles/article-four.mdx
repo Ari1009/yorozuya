@@ -1,11 +1,9 @@
 ---
-title: Mastering Shell Scripting- Cheat script to automation
+title: "Shell scripting: a cheat sheet"
 date: 2023-09-07
-image: /cover/4.jpg
-excerpt: 
-tags:
-- Tricks
-- Shell
+cover: storm
+excerpt: "The Bash basics I keep looking up: variables, input, conditions and comparing numbers."
+tags: [Linux, Shell]
 ---
 
 # Intro
@@ -16,7 +14,7 @@ Bash is a powerful scripting language used in the Linux terminal to automate tas
 ## Creating a script:
 
 Create a file name whatever you want. But, make sure it ends with .sh. Open that file in your favorite text editor and write the first line to begin your shell script journey.
-```my_script.sh
+```bash my_script.sh
 #! /bin/bash
 
 ```
@@ -25,14 +23,14 @@ The #! /bin/bash line is called the shebang or hashbang, and it is used to speci
 ## Running the script:
 
 Open your terminal and go to the directory where you created the script file. Then run the below command to execute the script
-```
+```bash
 ./my_script.sh
 ```
 At this stage, you won't see any output since we have not written anything. Let's add some fun stuff.
 
 ## Display statements:
 You can use the echo command to print statements or messages in the terminal. For example:
-```
+```bash
 echo Hello World
 ```
 You will see Hello World in your terminal
@@ -40,27 +38,27 @@ You will see Hello World in your terminal
 ## Variables:
 
 You can assign values to variables in Bash using the assignment operator (=). Variable names are usually uppercase by convention and can contain letters, numbers, and underscores. Here's an example:
-```
+```bash
 NAME="Kite"
 echo "My name is $NAME"
 ```
 ## User input:
 To read user input in Bash, you can use the read command. It prompts you to enter a value and stores it in a variable. For example:
-```
+```bash
 read -p "Enter your name: " NAME
-echo "Hello $NAME, nice to meet you!s"
+echo "Hello $NAME, nice to meet you!"
 ```
 Gives you the following output.
-```
+```text
 Enter your name: Kite
-Hello Kite, nice to meet you!s
+Hello Kite, nice to meet you!
 ```
 ## Conditional Statements:
 
 Bash supports various conditional statements to control the flow of your script. Here are a few examples:
 
 ### Simple If Statement:
-```
+```bash
 if [ "$NAME" == "Kite" ]
 then
   echo "Your name is Kite"
@@ -68,7 +66,7 @@ fi
 ```
 
 ### If Statement with Else:
-```
+```bash
 if [ "$NAME" == "Kite" ]
 then
   echo "Your name is Kite"
@@ -78,7 +76,7 @@ fi
 ```
 
 ### Else If Statement:
-```
+```bash
 if [ "$NAME" == "Kite" ]
 then
   echo "Your name is Kite"
@@ -90,13 +88,13 @@ else
 fi
 ```
 Below is an example of comparing two numbers using -gt operator in the shell script
-```
+```bash
 NUM1=3 
 NUM2=5
 if [ "$NUM1" -gt "$NUM2" ] 
 then 
     echo "$NUM1 is greater than $NUM2"
 else 
-    echo "$NUM1 is less than $NUM2"
+    echo "$NUM1 is not greater than $NUM2"
 fi
 ```

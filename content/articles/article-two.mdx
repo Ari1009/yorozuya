@@ -1,10 +1,9 @@
 ---
 title: SSH keys and their importance
 date: 2023-06-24
-image: /cover/2.png
-excerpt: Why to use SSH for linux
-tags:
-- Linux
+cover: gate
+excerpt: "Log in to a server without a password, and why that is safer."
+tags: [Linux]
 ---
 
 ## Why SSH?
@@ -13,7 +12,7 @@ SSH key pairs outperform passwords in terms of security and convenience. SSH key
 ## Generate Key Pair
 
 First create a ssh key pair by the following command:
-```
+```bash
 ssh-keygen
 ```
 The generation procedure begins. You’ll be asked where you want your SSH keys saved. To accept the default location, press the Enter key. The folder’s permissions will restrict it to your use only.
@@ -27,10 +26,9 @@ The SSH keys are generated and stored for you.
 ## Install The Public Key
 In this case, the remote system ip is 127.0.0.1 and the username is deku09.
 Use the following command to install the SSH public key to the public server:
-```
+```bash
 ssh-copy-id deku09@127.0.0.1
 ```
-You will be asked to enter the password of the remote user, in this case faso. Once the password has been verified, the public key will be transfered successfully thus you can try logging in the remote machine to check if it asks for the password.
+You will be asked to enter the password of the remote user, in this case deku09. Once the password has been verified, the public key will be transfered successfully thus you can try logging in the remote machine to check if it asks for the password.
 
-_`That's all:)`_
-
+That's all :)

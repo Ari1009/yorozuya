@@ -1,11 +1,9 @@
 ---
-title: TypeScript Features For React Developers
+title: TypeScript features for React developers
 date: 2023-06-24
-image: /cover/3.jpg
-excerpt: Tricks for TypeScript
-tags:
-- TypeScript
-- Tricks
+cover: cats
+excerpt: "Three small TypeScript tricks that catch bugs in React before you run it."
+tags: [TypeScript, React]
 ---
 # Why TypeScript
 
@@ -15,7 +13,7 @@ As a React developer, you’re likely familiar with the benefits of using a stat
 
 A common pattern in React is to create a component that takes props as an argument. TypeScript provides a utility type called ComponentProps, which automatically extracts the props type from a given component. This saves you time and helps avoid errors when defining a component’s props.
 
-```javascript test.jsx
+```tsx test.tsx
 import React from 'react';
 
 const MyComponent = ({ name, age }: { name: string; age: number}) => {
@@ -39,9 +37,9 @@ const App = () => {
 };
 
 ```
-_`ComponentProps`_ proves more useful when used with rest parameters and Native HTML Elements
+`ComponentProps` proves more useful when used with rest parameters and Native HTML Elements
 
-```javascript test.jsx
+```tsx test.tsx
 
 import React from 'react';
 
@@ -57,12 +55,12 @@ function App() {
   );
 }
 ```
-In this example, we’re using the _`ComponentProps`_ utility type to define the props for a custom _`CustomButton`_ component that extends the functionality of the native button element. By passing the _`onClick`_ prop to _`CustomButton`_, we're able to handle the button click event and log a message to the console. The _`...props`_ syntax allows us to pass any additional props to the underlying button element, such as _`className`_ or _`disabled`_ and if we tried to pass an invalid prop to the _`CustomButton`_ element, Typescript will throw an error.
+In this example, we’re using the `ComponentProps` utility type to define the props for a custom `CustomButton` component that extends the functionality of the native button element. By passing the `onClick` prop to `CustomButton`, we're able to handle the button click event and log a message to the console. The `...props` syntax allows us to pass any additional props to the underlying button element, such as `className` or `disabled` and if we tried to pass an invalid prop to the `CustomButton` element, Typescript will throw an error.
 
 ## Union Types
 
-Another useful TypeScript feature is the ability to use union types with _`useReducer`_. This allows you to define a state type that can have multiple variations. For example, you can specify the type of action and the exact payload key expected
-```javascript test.jsx
+Another useful TypeScript feature is the ability to use union types with `useReducer`. This allows you to define a state type that can have multiple variations. For example, you can specify the type of action and the exact payload key expected
+```tsx test.tsx
 import { useReducer } from "react";
 
 type State = { count: number };
@@ -113,12 +111,12 @@ export const Reducer = () => {
 ```
 ## Excess Properties and Explicit Typing
 
-Finally, TypeScript provides a way to strongly type the functions returned by _`useState`_. This helps ensure that you’re using the correct type when updating the state and provide better error handling.
+Finally, TypeScript provides a way to strongly type the functions returned by `useState`. This helps ensure that you’re using the correct type when updating the state and provide better error handling.
 
-When you use the _`useState`_ hook in a React component with TypeScript, the type of the state is inferred based on the initial value you provide. However, when you update the state using _`setState`_, TypeScript does not perform excess property checking by default. This means that you can add additional properties to the object you pass to _`setState`_, even if they are not part of the type of the state.
+When you use the `useState` hook in a React component with TypeScript, the type of the state is inferred based on the initial value you provide. However, when you update the state using `setState`, TypeScript does not perform excess property checking by default. This means that you can add additional properties to the object you pass to `setState`, even if they are not part of the type of the state.
 
 Consider the code below:
-```javascript test.jsx
+```tsx test.tsx
 import { useState } from "react";
 
 interface TagState {
@@ -173,7 +171,7 @@ In the example above, when the Add Tag button is clicked it adds a new tag to th
 
 To get an error for this bug we can use explicit typing:
 
-```javascript example.jsx
+```tsx example.tsx
 <button
       key={tag.id}
       onClick={() => {
@@ -188,7 +186,7 @@ To get an error for this bug we can use explicit typing:
       {tag.value}
     </button>
 ```
-```javascript example.jsx
+```tsx example.tsx
 <button
     onClick={() => {
       setState(
@@ -210,8 +208,6 @@ To get an error for this bug we can use explicit typing:
 With explicit typing in place, TypeScript will now catch the typo in tagselected and the extra property otherValue, and throw an error. By catching these errors early, we can avoid bugs and improve the reliability of our code.
 
 To summarize, TypeScript offers several useful features for React developers, including:
-- The _`ComponentProps`_ utility type, which automatically extracts the props type from a given component and helps avoid errors when defining a component’s props.
-- Union types, which allow you to define a state type that can have multiple variations and provide better error handling with _`useReducer`_.
-- Explicit typing with _`useState`_ functions, which helps ensure that you’re using the correct type when updating the state and catches errors early.
-
-Explicit typing with useState functions, which helps ensure that you’re using the correct type when updating the state and catches errors early.
+- The `ComponentProps` utility type, which automatically extracts the props type from a given component and helps avoid errors when defining a component’s props.
+- Union types, which allow you to define a state type that can have multiple variations and provide better error handling with `useReducer`.
+- Explicit typing with `useState` functions, which helps ensure that you’re using the correct type when updating the state and catches errors early.
