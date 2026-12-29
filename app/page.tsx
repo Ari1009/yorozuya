@@ -1,43 +1,27 @@
-import { compareDesc } from "date-fns";
-import { allArticles } from "contentlayer/generated";
-import ArticleLoader from "@/components/ArticleLoader";
-import Hero from "@/components/hero/Hero";
-import { type Metadata } from "next/types";
-import { blogConfig } from "@/config";
-
-const ogImage = {
-    url: `${blogConfig.url}/og`,
-};
-
-export const metadata: Metadata = {
-    title: blogConfig.title,
-    description: blogConfig.description,
-    openGraph: {
-        type: "website",
-        url: blogConfig.url,
-        title: blogConfig.title,
-        description: blogConfig.description,
-        images: [ogImage]
-    },
-    twitter: {
-        description: blogConfig.description,
-        images: ogImage,
-        card: "summary_large_image",
-    }
-}
+import { Credit } from "@/components/Credit";
+import { Print } from "@/components/Print";
+import { Shelf } from "@/components/Shelf";
+import { posts, showDate } from "@/lib/posts";
+import { site } from "@/lib/site";
 
 export default function Home() {
-    const articles = allArticles.sort((a, b) => compareDesc(new Date(a.date), new Date(b.date)))
-
+  const cards = posts.map((p, i) => ({
+    slug: p.slug, title: p.title, excerpt: p.excerpt, tags: p.tags, minutes: p.minutes, cover: p.cover, when: showDate(p.date), no: posts.length - i, runs: /^```\S+ .*(run|demo=)/m.test(p.body),
+    text: [p.title, p.excerpt, ...p.tags, p.body].join(" ").toLowerCase(),
+  }));
   return (
-      <>
-          <Hero />
-          <main className={"backdrop-blur-2xl overflow-hidden bg-slate-50/50 dark:bg-gray-800/70"}>
-              <div className={"mx-4 lg:mx-auto lg:w-full max-w-4xl"}>
-                  <h1 className={"font-heading text-xl md:text-2 xl my-6"}>Blogs</h1>
-                  <ArticleLoader articles={articles} articlesPerLoad={blogConfig.articles_per_load} />
-              </div>
-          </main>
-      </>
-  )
+    <>
+      <div className="noren" aria-hidden="true">{[..."よろずや"].map((k) => <span key={k}><b>{k}</b></span>)}</div>
+      <section className="hero">
+        <div>
+          <h1 aria-label="Yorozuya">{[..."Yorozuya"].map((l, i) => <span key={i} aria-hidden="true" style={{ animationDelay: `${i * 60}ms` }}>{l}</span>)}</h1>
+          <p className="lead">{site.line}</p>
+          <p>I’m Arihant, a backend engineer in Mumbai. A yorozuya is a Japanese shop that does a bit of everything, and so do I. A lot of the code here runs right on the page, so go ahead and break it.</p>
+          <p className="row"><a className="button" href="#posts">Read the posts</a><a href={site.portfolio}>See my work</a></p>
+        </div>
+        <div><Print name="shops" alt="Two women in kimono walking down a street of shops, an old Japanese woodblock print" eager /><Credit name="shops" /></div>
+      </section>
+      <Shelf cards={cards} />
+    </>
+  );
 }

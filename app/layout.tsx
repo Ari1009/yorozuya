@@ -1,44 +1,62 @@
+import type { Metadata, Viewport } from "next";
+import { Bagel_Fat_One, Dela_Gothic_One, Figtree, JetBrains_Mono } from "next/font/google";
+import Link from "next/link";
+import { Credit } from "@/components/Credit";
+import { Motion } from "@/components/Motion";
+import { Print } from "@/components/Print";
+import { ThemeButton } from "@/components/ThemeButton";
+import { site } from "@/lib/site";
 import "./globals.css";
-import { Roboto_Mono } from "next/font/google";
-import Header from "@/components/Header";
-import Footer from "@/components/Footer";
-import { ScrollProgressProvider } from "@/components/ScrollProgressProvider";
-import ToTop from "@/components/ToTop";
-import { ThemeProvider } from "@/components/ThemeProvider"
-import { TailwindIndicator } from "@/components/TailwindIndicator";
-import { cn } from "@/lib/utils";
-import BackgroundImage from "@/components/background-image/BackgroundImage";
 
-const inter = Roboto_Mono({ subsets: ['latin'] })
+const title = Bagel_Fat_One({ weight: "400", subsets: ["latin"], variable: "--title" });
+const text = Figtree({ subsets: ["latin"], variable: "--text" });
+const kana = Dela_Gothic_One({ weight: "400", preload: false, variable: "--kana" });
+const code = JetBrains_Mono({ subsets: ["latin"], variable: "--code" });
 
-export const metadata = {
-  title: 'Yorozuya',
-  description: 'Ari1009 blog!!',
-}
+export const metadata: Metadata = {
+  metadataBase: new URL(site.url),
+  title: { default: `${site.name}: ${site.author}’s blog`, template: `%s | ${site.name}` },
+  description: `${site.line} By ${site.author}, a backend engineer in Mumbai.`,
+  alternates: { types: { "application/rss+xml": "/feed.xml" } },
+  openGraph: { siteName: site.name, type: "website" },
+  twitter: { card: "summary_large_image" },
+};
+export const viewport: Viewport = { themeColor: [{ media: "(prefers-color-scheme: light)", color: "#fbf4e4" }, { media: "(prefers-color-scheme: dark)", color: "#14163f" }] };
 
-type RootLayoutProps = {
-    children: React.ReactNode
-}
+// Set before the page is drawn, so it never flashes the wrong colours.
+const pickTheme = `document.documentElement.classList.add("js");document.documentElement.dataset.theme=localStorage.getItem("theme")||(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light")`;
 
-export default function RootLayout({ children }: RootLayoutProps) {
-    return (
-        <html lang="en" suppressHydrationWarning>
-            <body className={cn(inter.className, "static")}>
-                <ThemeProvider attribute="class" defaultTheme="system" enableSystem>
-                    <ScrollProgressProvider>
-                        <BackgroundImage/>
-                        <div className={"absolute top-0 w-full"}>
-                            <div className={"flex flex-col"}>
-                                <Header />
-                                {children}
-                                <Footer />
-                                <TailwindIndicator />
-                                <ToTop />
-                            </div>
-                        </div>
-                    </ScrollProgressProvider>
-                </ThemeProvider>
-            </body>
-        </html>
-    )
+export default function Layout({ children }: { children: React.ReactNode }) {
+  return (
+    <html lang="en" className={`${title.variable} ${text.variable} ${code.variable} ${kana.variable}`} suppressHydrationWarning>
+      <head><script dangerouslySetInnerHTML={{ __html: pickTheme }} /></head>
+      <body>
+        <a className="skip" href="#main">Skip to the page</a>
+        <header className="top">
+          <Link href="/" className="logo">Yorozuya</Link>
+          <nav aria-label="Main">
+            <Link href="/#posts">Posts</Link>
+            <a href={site.portfolio}>Portfolio</a>
+            <a href={site.art}>Art</a>
+          </nav>
+          <ThemeButton />
+        </header>
+        <main id="main">{children}</main>
+        <footer>
+          <div className="view"><Print name="panorama" /></div>
+          <div className="foot">
+          <p>Written by {site.author}</p>
+          <ul>
+            <li><a href={site.github}>GitHub</a></li>
+            <li><a href={site.linkedin}>LinkedIn</a></li>
+            <li><a href={`mailto:${site.email}`}>Email</a></li>
+            <li><a href="/feed.xml">RSS</a></li>
+          </ul>
+          <Credit name="panorama" />
+          </div>
+        </footer>
+        <Motion />
+      </body>
+    </html>
+  );
 }
