@@ -1,0 +1,59 @@
+---
+title: "Go: how to stop work nobody is waiting for"
+date: 2026-02-12
+cover: snow
+excerpt: "What context is for, shown with a slow report and an impatient caller."
+tags: [Go]
+---
+
+Someone opens a slow report on your site, gets bored and closes the tab. Your server doesn't notice. It keeps running the queries for a page nobody will see.
+
+In Go, `context` is how you tell it to stop.
+
+## A report that can be stopped
+
+This one has five slow steps, and the caller only waits 0.7 seconds. Press Run.
+
+```go demo=timeout
+```
+
+`ctx.Done()` is a channel that closes when time runs out. The `select` waits for whichever comes first: the next step, or the signal to stop.
+
+Nothing is forced to stop here. The function has to look. If `report` never checked `ctx`, it would do all five steps, and the timeout would change nothing.
+
+## Pass it down
+
+Most of the time you don't write that `select` yourself. You give the context to the things that already know what to do with it:
+
+```go
+func (s *Shop) order(w http.ResponseWriter, r *http.Request) {
+	ctx, cancel := context.WithTimeout(r.Context(), 2*time.Second)
+	defer cancel()
+
+	row := s.db.QueryRowContext(ctx, "SELECT total FROM orders WHERE id = $1", r.PathValue("id"))
+	// ...
+}
+```
+
+`r.Context()` ends when the visitor leaves. Starting from it, instead of from `context.Background()`, means a closed tab can stop the query too.
+
+## Three habits
+
+- **Make `ctx` the first argument** of anything that waits: a query, a request, a lock.
+- **Always `defer cancel()`**. Without it, the timer stays around until it runs out, even when the work finished early.
+- **Don't cancel what must finish.** If you have taken a payment and still need to save it, a closed tab should not stop you. `context.WithoutCancel(ctx)` keeps the values and drops the stop signal. Give it a new timeout of its own.
+
+## Finding out why it stopped
+
+Wrap the error with `%w`, as the report does, and the caller can check it:
+
+```go
+if errors.Is(err, context.DeadlineExceeded) {
+	// too slow
+}
+if errors.Is(err, context.Canceled) {
+	// the caller left
+}
+```
+
+These are worth separating in your logs. The first is your problem. The second usually isn't.

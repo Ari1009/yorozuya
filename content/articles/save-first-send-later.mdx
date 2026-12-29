@@ -1,0 +1,71 @@
+---
+title: "The order was saved, but nobody was told"
+date: 2026-09-10
+cover: lake
+excerpt: "The outbox pattern: how to save something and send a message about it without losing either."
+tags: [System design, Postgres]
+---
+
+The picture above is famous for a small mistake: the mountain in the water doesn't match the mountain on land. Systems do this too.
+
+An order comes in. You save it, then you tell the kitchen:
+
+```go
+saveOrder(order)
+sendMessage("order placed", order)
+```
+
+If the server stops between those two lines, the order exists and the kitchen never hears about it. Swap the lines and you get the opposite: the kitchen cooks an order that was never saved.
+
+No order of the two lines is safe, because they talk to two different systems.
+
+## Write the message down first
+
+So don't send anything yet. Save the message **in the same database, in the same transaction** as the order. That table is called an outbox.
+
+Either both are saved, or neither is.
+
+```sql run
+CREATE TABLE orders (id int PRIMARY KEY, total int NOT NULL);
+CREATE TABLE outbox (
+  id      int GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  message text NOT NULL,
+  sent_at timestamptz
+);
+
+-- when the order comes in
+BEGIN;
+INSERT INTO orders VALUES (1, 900);
+INSERT INTO outbox (message) VALUES ('order 1 was placed');
+COMMIT;
+
+-- later, in a separate worker
+BEGIN;
+SELECT id, message FROM outbox
+WHERE sent_at IS NULL
+ORDER BY id LIMIT 10
+FOR UPDATE SKIP LOCKED;
+
+-- (send the message here)
+
+UPDATE outbox SET sent_at = now() WHERE id = 1;
+COMMIT;
+
+SELECT count(*) AS waiting FROM outbox WHERE sent_at IS NULL;
+```
+
+Change the first `COMMIT` to `ROLLBACK` and run it again. The order and its message disappear together.
+
+`SKIP LOCKED` lets you run several workers. Each one skips the messages another worker is already holding.
+
+## It can still send twice
+
+If the worker sends a message and dies before marking it as sent, the next worker sends it again. You can't avoid that, so whoever receives it must be able to handle the same message twice. Give each message an ID, and let them remember the ones they have seen.
+
+A message that arrives twice can be ignored. A message that never arrives is much harder to notice.
+
+## Do you need it?
+
+Not always. If the message is "refresh the dashboard", losing one is fine. Use an outbox when somebody would have to phone you about the missing one.
+
+And keep an eye on it: the age of the oldest unsent message tells you in one number if things are stuck. Delete the old sent ones now and then, or the table grows forever.

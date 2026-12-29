@@ -1,0 +1,61 @@
+---
+title: "How to charge a customer only once"
+date: 2026-04-09
+cover: inn
+excerpt: "The payment went through, but the reply got lost. Now the app tries again."
+tags: [System design, Postgres]
+---
+
+A customer taps Pay. Your server takes the money and sends back "done", but the train goes into a tunnel and the reply never arrives. The app shows an error, so the customer taps Pay again.
+
+From the app's side, "it failed" and "it worked but I didn't hear back" look exactly the same. So it will try again, and it should. The server has to cope with that.
+
+## Give each try a name
+
+Before the first request, the app makes up a random key for this payment. Every retry sends **the same key**. The server can then tell "pay again" from "did you get my last message?".
+
+The usual name for this is an idempotency key.
+
+## Let the database decide
+
+It's tempting to look the key up first, and only save the payment if it isn't there. But two requests can look at the same moment, and both find nothing.
+
+A `UNIQUE` column has no such gap. This is a real Postgres, running in your browser:
+
+```sql run
+CREATE TABLE payments (
+  id     int GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  key    text NOT NULL UNIQUE,
+  amount int NOT NULL
+);
+
+-- the first tap
+INSERT INTO payments (key, amount) VALUES ('order-7', 500)
+ON CONFLICT (key) DO NOTHING
+RETURNING id, amount;
+
+-- the second tap, with the same key
+INSERT INTO payments (key, amount) VALUES ('order-7', 500)
+ON CONFLICT (key) DO NOTHING
+RETURNING id, amount;
+
+SELECT count(*) AS payments, sum(amount) AS charged FROM payments;
+```
+
+The second insert returns no row. That is how the server knows it has seen this payment before. Change the second key to `order-8`, run it again, and the customer is charged twice.
+
+## What to answer the second time
+
+Not an error. The customer did nothing wrong. Find the payment you already have and send back the same answer as the first time.
+
+Do check that the amount matches, though. The same key with a different amount is a bug in the app, and you want to hear about it.
+
+## The part outside your database
+
+Your database can't undo a charge at the payment company. So the order matters:
+
+1. Save the payment as `started`, with its key.
+2. Ask the payment company to charge, **and send them the key too**. Many of them accept one.
+3. Save the payment as `paid`.
+
+If the server dies between 2 and 3, you still have a row that says `started`. A small job can look for those, ask the payment company what really happened, and finish the work. Without step 1, you wouldn't even know there was something to ask about.

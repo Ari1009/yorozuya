@@ -1,0 +1,73 @@
+---
+title: "One room, two guests, and a slow page"
+date: 2026-07-16
+cover: fireworks
+excerpt: "Why checking that a room is free is not enough, and how Postgres can refuse the second booking."
+tags: [System design, Postgres, Go]
+---
+
+There is one room left. Asha and Ravi both open the page, both see "available" and both press Book.
+
+The code behind the button often looks right:
+
+1. Is the room free?
+2. If it is, save the booking.
+
+The trouble is the time between 1 and 2.
+
+## Watch it go wrong
+
+```go demo=lastroom
+```
+
+Both guests checked before either one had booked, so both got yes. Go's race detector says nothing about this program, because each step is safe by itself. It's the gap between them that isn't.
+
+You will rarely see it while testing alone. You will see it on a busy weekend.
+
+## Don't check, just try
+
+Postgres can hold the rule for you: the same room can't have two stays that overlap.
+
+```sql run
+CREATE EXTENSION btree_gist;
+
+CREATE TABLE bookings (
+  guest text NOT NULL,
+  room  int NOT NULL,
+  stay  daterange NOT NULL,
+  EXCLUDE USING gist (room WITH =, stay WITH &&)
+);
+
+INSERT INTO bookings VALUES ('Asha', 101, '[2026-07-20, 2026-07-23)');
+
+-- Meera arrives the day Asha leaves, which is fine
+INSERT INTO bookings VALUES ('Meera', 101, '[2026-07-23, 2026-07-25)');
+
+SELECT guest, stay FROM bookings;
+
+-- Ravi wants a night that Asha has
+INSERT INTO bookings VALUES ('Ravi', 101, '[2026-07-22, 2026-07-24)');
+```
+
+Read the `EXCLUDE` line as "no two rows where the room is equal **and** the stays overlap". If two bookings come in at the same moment, one waits for the other, and then fails.
+
+The `)` at the end of each stay means the last day is not included. That is what lets one guest leave and another arrive on the same day. Change Ravi's room to 102 and run it again.
+
+## Your code gets simpler
+
+Now you skip the check. Save the booking, and if Postgres refuses, say "sorry, someone just took it". In Go with pgx:
+
+```go
+var pgErr *pgconn.PgError
+if errors.As(err, &pgErr) && pgErr.Code == "23P01" { // exclusion violation
+	return ErrRoomTaken
+}
+```
+
+Keep showing "available" on the page. It's still useful to the guest. Just don't treat it as a promise.
+
+## When you have ten rooms of one kind
+
+An `EXCLUDE` rule needs a room number. If you sell "a double room" and choose the number at check-in, there is nothing to compare.
+
+Then you count instead: lock the row for that kind of room with `SELECT ... FOR UPDATE`, count the bookings, and save in the same transaction. The lock makes the second guest wait until the first is done.

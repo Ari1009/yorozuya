@@ -1,0 +1,42 @@
+---
+title: "A busy server should learn to say no"
+date: 2026-10-08
+cover: river
+excerpt: "What happens when work comes in faster than you can finish it, and a small Go queue that copes."
+tags: [System design, Go]
+---
+
+In Go it's easy to start a goroutine for every job. It works well until jobs come in faster than they finish.
+
+Then they pile up. Each one holds some memory and wants a database connection. Everything gets slower, so even more pile up. In the end nobody gets an answer, including the people you could have helped.
+
+## Two workers and a short queue
+
+Here, a job comes in every 20 milliseconds, and each one takes 100. Two workers can't keep up.
+
+```go demo=queue
+```
+
+The channel has room for three waiting jobs. When it's full, `select` falls through to `default` and the job is refused at once.
+
+The refused jobs are the point. The others finish in a time you can predict, and the memory it needs never grows past two running jobs and three waiting ones.
+
+## Why not a longer queue?
+
+A queue helps with a short rush. If work always comes in faster than it goes out, a longer queue only fills up later.
+
+It also makes everyone wait longer. With two workers and 100 milliseconds a job, a queue of 1,000 means the last one waits about 50 seconds. That visitor left long ago, and you will do the work anyway.
+
+## How to say no
+
+Over HTTP, answer `503`, or `429` if it's this one caller sending too much, and add a `Retry-After` header.
+
+The caller should wait before trying again, a little longer each time, and add some randomness. If everybody comes back after exactly one second, you get the same rush again.
+
+## What size to pick
+
+Start from what the work is waiting for. If your database allows 20 connections, 200 workers just means 180 of them standing in line.
+
+Then make the queue as long as the wait you can accept. If a job takes 100 milliseconds, you have 10 workers, and one second of waiting is fine, that is about 100 places.
+
+Measure how full it is. A queue that is always full is asking for more workers or less work. A queue that is always empty means you picked well, or that nobody has found your site yet.
