@@ -1,0 +1,89 @@
+---
+title: "Your data already follows rules. I made a tool that finds them"
+date: 2026-12-29
+cover: parade
+excerpt: "Why I built rowlaw, and how it tells a real rule from a lucky guess."
+tags: [Postgres, Go, AI agents]
+---
+
+AI agents are good at writing SQL. The SQL runs, and that's the problem: it can run perfectly and still leave your data wrong.
+
+```sql run
+CREATE TABLE orders (id int PRIMARY KEY, status text NOT NULL);
+CREATE TABLE payments (order_id int REFERENCES orders, amount int NOT NULL);
+INSERT INTO orders VALUES (1, 'paid'), (2, 'pending'), (3, 'paid');
+INSERT INTO payments VALUES (1, 500), (3, 250);
+
+-- "please mark order 2 as paid"
+UPDATE orders SET status = 'paid' WHERE id = 2;
+
+-- paid orders with no payment
+SELECT id, status FROM orders o
+WHERE status = 'paid'
+  AND NOT EXISTS (SELECT 1 FROM payments p WHERE p.order_id = o.id);
+```
+
+Postgres accepts that update without a word. Everyone on the team knows a paid order needs a payment, but nobody ever told the database.
+
+## The rules are already in there
+
+If all 5,000 of your orders follow a rule, you don't have to write it down. You can find it.
+
+That is what [rowlaw](https://github.com/Ari1009/rowlaw) does. It reads your tables and gives you the rules it sees:
+
+```text
+orders      total is the sum of line_total in order_items  (5000 rows)
+payments    amount is the total of its row in orders  (2999 rows)
+orders      shipped_at is set exactly when status is delivered or shipped  (5000 rows)
+```
+
+Then it stands between the agent and the database. Every change is tried in a transaction first. If a rule would break, you get asked, and if you say no, the change is undone.
+
+## Real rule, or luck?
+
+Finding things that are always true was the easy part. Too many things are always true.
+
+The year of an order is always larger than its quantity: 2026 is more than 3. It never fails, and it means nothing.
+
+So rowlaw also tests each guess on **shuffled rows**, where one order's values are mixed with another's. Try it:
+
+```js run
+const orders = Array.from({ length: 200 }, () => {
+  const placed = Math.floor(Math.random() * 300);
+  return {
+    placed,
+    shipped: placed + 1 + Math.floor(Math.random() * 5),
+    quantity: 1 + Math.floor(Math.random() * 9),
+    year: 2026,
+  };
+});
+
+// How often is the guess still true when one value comes from another order?
+const shuffled = (guess, column) => {
+  const values = orders.map((o) => o[column]).sort(() => Math.random() - 0.5);
+  const kept = orders.filter((o, i) => guess({ ...o, [column]: values[i] }));
+  return Math.round((kept.length / orders.length) * 100) + "%";
+};
+
+const shippedLater = (o) => o.shipped > o.placed;
+const yearIsBigger = (o) => o.year > o.quantity;
+
+console.log("shipped after placed, real rows:", orders.every(shippedLater));
+console.log("shipped after placed, shuffled:", shuffled(shippedLater, "shipped"));
+console.log("year above quantity, real rows:", orders.every(yearIsBigger));
+console.log("year above quantity, shuffled:", shuffled(yearIsBigger, "quantity"));
+```
+
+Mix the shipping dates and "shipped after placed" fails about half the time. So when it never fails on the real rows, it means something. The year is still larger than the quantity whatever you mix, so that one gets thrown away.
+
+## Does it find real ones?
+
+I took three public sample databases, removed their foreign keys, and let rowlaw look for them. It found 17 of 18 in Pagila, 9 of 11 in Chinook and 9 of 13 in Northwind. Three of the seven it missed were on columns with no data, so there was nothing to learn from.
+
+## What it can't do
+
+- **It only knows what the data shows.** If all your customers happen to live in five cities, it may think that's a rule. You read the list and delete what is only true by chance.
+- **One bad row hides a rule.** If the data already breaks it once, rowlaw won't find it.
+- **It checks whole tables on every change.** That takes about a quarter of a second on my test shop, and longer on a big database.
+
+It's early and it's free. If it finds a silly rule in your data, [tell me](https://github.com/Ari1009/rowlaw/issues). Those are the most useful reports.

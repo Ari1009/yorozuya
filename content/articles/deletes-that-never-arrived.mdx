@@ -1,0 +1,45 @@
+---
+title: "The delete that was too big to send"
+date: 2026-12-29
+cover: night
+excerpt: "A bug I fixed in MeshSync: things you had removed from your cluster stayed on the screen."
+tags: [Go, Kubernetes, Open source]
+---
+
+[Meshery](https://meshery.io) shows you what is running in your Kubernetes cluster. A part of it called MeshSync watches the cluster and reports every change, over a messaging system called NATS.
+
+The bug was simple to see: delete a large object, and Meshery kept showing it as if it were still there.
+
+## What was going on
+
+When something is deleted, MeshSync sends the object that was removed. The whole object.
+
+NATS has a size limit for a message, 1 MB by default. A big ConfigMap can be larger than that. So the message was refused, and MeshSync did what you normally do when a send fails: it tried again.
+
+But it was the same message, so it was refused again. No number of retries makes a message smaller.
+
+## The fix
+
+To remove something, you don't need all of it. You need to know which one it was.
+
+So when a delete is too big, MeshSync now sends it again with only the fields that identify the object. Here is the idea in a small program, not the real code:
+
+```go demo=toobig
+```
+
+In the issue I had planned to list the fields to take out. While writing it I turned that around and listed the ones to **keep**, because several other fields can be large too. With a list of things to remove, there is always one you didn't think of.
+
+## Showing that it works
+
+I tested with a 2 MB ConfigMap and a real NATS server on its default settings. Before the fix, the delete still hadn't arrived after 5 seconds. After it, the delete arrives right away.
+
+I also looked at the code on the other side, to be sure that Meshery removes the right object when it gets only those few fields. A small message that nobody understands would just be another way to lose it.
+
+The review caught something too: MeshSync could be told to stop between the two sends, and it would have sent the second one anyway. That got its own check and its own test.
+
+## What I took from it
+
+- **Retry only what can work the second time.** A lost connection can. A message that is too big can't.
+- **A lost delete is quiet.** A lost create leaves something missing, and people ask about it. A lost delete leaves something extra, and it looks normal.
+
+It was merged on 29 December 2026. The change is [on GitHub](https://github.com/meshery/meshsync/pull/865).
