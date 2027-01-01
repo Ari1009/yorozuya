@@ -51,6 +51,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
             <li><a href={site.linkedin}>LinkedIn</a></li>
             <li><a href={`mailto:${site.email}`}>Email</a></li>
             <li><a href="/feed.xml">RSS</a></li>
+            <li><a href="https://github.com/sponsors/Ari1009">Sponsor</a></li>
           </ul>
           <Credit name="panorama" />
           </div>
